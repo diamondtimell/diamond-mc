@@ -3,6 +3,9 @@
   "use strict";
   var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   var $ = function (s, c) { return (c || document).querySelector(s); };
+  var T = window.DiamondI18N ? window.DiamondI18N.t : function (k, v) {
+    if (v) for (var x in v) k = k.split("{" + x + "}").join(v[x]); return k;
+  };
   var $$ = function (s, c) { return Array.prototype.slice.call((c || document).querySelectorAll(s)); };
 
   /* ---------- 主题切换（浅色默认 / 深色，记住选择） ---------- */
@@ -148,15 +151,23 @@
 
   /* ---------- 资源数据渲染与筛选 ---------- */
   var CAT_LABEL = { mods: "🧩 模组", shaders: "✨ 光影", packs: "🎨 材质包" };
+  function catLabel(cat) { return T(CAT_LABEL[cat]); }
   var CAT_EMOJI = { mods: "🧩", shaders: "✨", packs: "🎨" };
   var LOADER_LABEL = { fabric: "Fabric", forge: "Forge", neoforge: "NeoForge",
     quilt: "Quilt", iris: "Iris", optifine: "OptiFine", datapack: "数据包" };
+  function loaderLabel(l) { return l === "datapack" ? T("数据包") : (LOADER_LABEL[l] || l); }
   var state = { cat: "all", version: "all", loader: "all", q: "" };
   var cardsEl = $("#cards"), emptyEl = $("#empty"), countEl = $("#resultCount");
 
   function fmtDownloads(n) {
-    if (n >= 100000000) return (n / 100000000).toFixed(1).replace(/\.0$/, "") + " 亿";
-    if (n >= 10000) return (n / 10000).toFixed(1).replace(/\.0$/, "") + " 万";
+    var zh = !window.DiamondI18N || window.DiamondI18N.lang.indexOf("zh") === 0;
+    if (zh) {
+      if (n >= 100000000) return (n / 100000000).toFixed(1).replace(/\.0$/, "") + " 亿";
+      if (n >= 10000) return (n / 10000).toFixed(1).replace(/\.0$/, "") + " 万";
+      return String(n);
+    }
+    if (n >= 1000000) return (n / 1000000).toFixed(1).replace(/\.0$/, "") + "M";
+    if (n >= 1000) return (n / 1000).toFixed(1).replace(/\.0$/, "") + "k";
     return String(n);
   }
   function esc(s) {
@@ -176,7 +187,7 @@
       if (state.version !== "all" && it.versions.indexOf(state.version) < 0) return false;
       if (state.loader !== "all" && it.loaders.indexOf(state.loader) < 0) return false;
       if (state.q) {
-        var hay = (it.name + " " + it.en + " " + it.desc + " " + it.tags.join(" ")).toLowerCase();
+        var hay = (it.name + " " + it.en + " " + it.desc + " " + T(it.desc) + " " + it.tags.join(" ") + " " + it.tags.map(function (x) { return T(x); }).join(" ")).toLowerCase();
         if (hay.indexOf(state.q.toLowerCase()) < 0) return false;
       }
       return true;
@@ -184,19 +195,19 @@
   }
   function cardHTML(it, i) {
     var tags = it.tags.slice(0, 2).map(function (t) {
-      return '<span class="tag">' + esc(t) + "</span>";
+      return '<span class="tag">' + esc(T(t)) + "</span>";
     }).join("");
     var vers = it.versions.slice(0, 3).map(function (v) {
       return '<span class="tag tag-plain">' + esc(v) + "</span>";
     }).join("");
     return '<article class="card" style="--i:' + Math.min(i, 14) + '" tabindex="0" role="button" ' +
-      'data-id="' + esc(it.id) + '" aria-haspopup="dialog" aria-label="查看 ' + esc(it.name) + ' 详情">' +
+      'data-id="' + esc(it.id) + '" aria-haspopup="dialog" aria-label="' + esc(T("查看 {name} 详情", { name: T(it.name) })) + '">' +
       '<div class="card-top">' + iconHTML(it, "card-icon") +
-      "<div><h3>" + esc(it.name) + '</h3><div class="card-en">' + esc(it.en) + " · " + CAT_LABEL[it.cat] + "</div></div></div>" +
-      "<p>" + esc(it.desc) + "</p>" +
+      "<div><h3>" + esc(T(it.name)) + '</h3><div class="card-en">' + esc(it.en) + " · " + catLabel(it.cat) + "</div></div></div>" +
+      "<p>" + esc(T(it.desc)) + "</p>" +
       '<div class="card-tags">' + tags + vers + "</div>" +
-      '<div class="card-foot"><span class="card-downloads">⬇ ' + fmtDownloads(it.downloads) + ' 下载</span>' +
-      '<span class="card-more">详情 <span>→</span></span></div></article>';
+      '<div class="card-foot"><span class="card-downloads">' + esc(T("⬇ {n} 下载", { n: fmtDownloads(it.downloads) })) + '</span>' +
+      '<span class="card-more">' + esc(T("详情")) + ' <span>→</span></span></div></article>';
   }
   var firstRender = true;
   function render() {
@@ -204,8 +215,8 @@
     var paint = function () {
       cardsEl.innerHTML = list.map(cardHTML).join("");
       emptyEl.hidden = list.length > 0;
-      countEl.textContent = "共 " + list.length + " 个资源" +
-        (state.cat === "all" ? "" : " · " + CAT_LABEL[state.cat]);
+      countEl.textContent = T("共 {n} 个资源", { n: list.length }) +
+        (state.cat === "all" ? "" : " · " + catLabel(state.cat));
       bindCards();
     };
     if (firstRender || reduced || !cardsEl.children.length) { paint(); firstRender = false; return; }
@@ -241,10 +252,18 @@
       });
     });
   }
-  buildChips($("#versionChips"), ["all", "26.x", "1.21.x", "1.20.1", "1.19.2", "1.18.2"],
-    "version", function (v) { return v === "all" ? "全部版本" : v; });
-  buildChips($("#loaderChips"), ["all", "fabric", "forge", "neoforge", "iris", "optifine"],
-    "loader", function (v) { return v === "all" ? "全部加载器" : (LOADER_LABEL[v] || v); });
+  function buildAllChips() {
+    buildChips($("#versionChips"), ["all", "26.x", "1.21.x", "1.20.1", "1.19.2", "1.18.2"],
+      "version", function (v) { return v === "all" ? T("全部版本") : v; });
+    buildChips($("#loaderChips"), ["all", "fabric", "forge", "neoforge", "iris", "optifine"],
+      "loader", function (v) { return v === "all" ? T("全部加载器") : loaderLabel(v); });
+    $$(".chips .chip").forEach(function (c) {
+      var parent = c.parentNode.id;
+      var cur = parent === "versionChips" ? state.version : state.loader;
+      c.classList.toggle("is-active", c.getAttribute("data-value") === cur);
+    });
+  }
+  buildAllChips();
 
   /* 搜索（防抖 + 实时筛选） */
   var searchInput = $("#searchInput"), searchClear = $("#searchClear"), searchTimer = null;
@@ -271,20 +290,20 @@
 
   function detailHTML(it) {
     var loaders = it.loaders.length
-      ? it.loaders.map(function (l) { return LOADER_LABEL[l] || l; }).join(" / ")
-      : "无需加载器";
+      ? it.loaders.map(loaderLabel).join(" / ")
+      : T("无需加载器");
     return '<div class="overlay-head">' + iconHTML(it, "overlay-icon") +
-      '<div><h3 id="overlayTitle">' + esc(it.name) + '</h3><div class="overlay-en">' +
-      esc(it.en) + " · " + CAT_LABEL[it.cat] + "</div></div></div>" +
-      "<p>" + esc(it.long) + "</p>" +
+      '<div><h3 id="overlayTitle">' + esc(T(it.name)) + '</h3><div class="overlay-en">' +
+      esc(it.en) + " · " + catLabel(it.cat) + "</div></div></div>" +
+      "<p>" + esc(T(it.long)) + "</p>" +
       '<ul class="overlay-meta">' +
-      "<li>支持版本：" + esc(it.versions.join("、") || "见官方页面") + "</li>" +
-      "<li>加载器：" + esc(loaders) + "</li>" +
-      "<li>官方下载量：约 " + fmtDownloads(it.downloads) + " 次（Modrinth 数据）</li>" +
-      "<li>标签：" + esc(it.tags.join(" · ")) + "</li></ul>" +
+      "<li>" + esc(T("支持版本：{v}", { v: it.versions.join(", ") || T("见官方页面") })) + "</li>" +
+      "<li>" + esc(T("加载器：{v}", { v: loaders })) + "</li>" +
+      "<li>" + esc(T("官方下载量：约 {n} 次（Modrinth 数据）", { n: fmtDownloads(it.downloads) })) + "</li>" +
+      "<li>" + esc(T("标签：{v}", { v: it.tags.map(function (x) { return T(x); }).join(" · ") })) + "</li></ul>" +
       '<div class="overlay-actions"><a class="btn btn-primary" href="' + esc(it.url) +
-      '" target="_blank" rel="noopener">⬇ 去 Modrinth 官方下载</a></div>' +
-      '<p class="overlay-note">在官方页面选择你的游戏版本与加载器再下载，本站不重新分发文件。</p>';
+      '" target="_blank" rel="noopener">' + esc(T("⬇ 去 Modrinth 官方下载")) + '</a></div>' +
+      '<p class="overlay-note">' + esc(T("在官方页面选择你的游戏版本与加载器再下载，本站不重新分发文件。")) + '</p>';
   }
   function flipTransform(fromRect, toRect) {
     var dx = (fromRect.left + fromRect.width / 2) - (toRect.left + toRect.width / 2);
@@ -413,7 +432,7 @@
     }
     function paint(bump) {
       scoreEl.textContent = score;
-      levelEl.textContent = "镐子：" + level();
+      levelEl.textContent = T("镐子：{name}", { name: T(level()) });
       face.textContent = ores[Math.min(ores.length - 1, (score / 160) | 0)];
       if (bump && !reduced) {
         scoreEl.classList.remove("bump"); void scoreEl.offsetWidth; scoreEl.classList.add("bump");
@@ -429,7 +448,7 @@
       try { localStorage.setItem("diamond-mc-mine", String(score)); } catch (err) {}
       paint(true);
       if (combo >= 6) {
-        comboEl.textContent = "🔥 " + combo + " 连击！每次 +" + gain;
+        comboEl.textContent = T("🔥 {n} 连击！每次 +{g}", { n: combo, g: gain });
         comboEl.classList.add("show");
         clearTimeout(comboTimer);
         comboTimer = setTimeout(function () { comboEl.classList.remove("show"); combo = 0; }, 1100);
@@ -450,7 +469,7 @@
     $("#mineReset").addEventListener("click", function () {
       score = 0; combo = 0;
       try { localStorage.setItem("diamond-mc-mine", "0"); } catch (e) {}
-      paint(false); toast("矿石已清空，重新开挖！");
+      paint(false); toast(T("矿石已清空，重新开挖！"));
     });
   })();
 
@@ -469,10 +488,10 @@
     function start() {
       first = null; lock = false; moves = 0; matched = 0;
       movesEl.textContent = "0";
-      stateEl.textContent = "点一张牌开始";
+      stateEl.textContent = T("点一张牌开始");
       var deck = shuffle(items.concat(items).slice());
       grid.innerHTML = deck.map(function (emoji) {
-        return '<button type="button" class="mem-card" data-emoji="' + emoji + '" aria-label="翻牌">' +
+        return '<button type="button" class="mem-card" data-emoji="' + emoji + '" aria-label="' + esc(T("翻牌")) + '">' +
           '<span class="mem-inner"><span class="mem-face mem-front">?</span>' +
           '<span class="mem-face mem-back">' + emoji + "</span></span></button>";
       }).join("");
@@ -488,10 +507,10 @@
       if (first.getAttribute("data-emoji") === card.getAttribute("data-emoji")) {
         first.classList.add("matched"); card.classList.add("matched");
         first = null; matched++;
-        stateEl.textContent = "配对成功！还剩 " + (items.length - matched) + " 对";
+        stateEl.textContent = T("配对成功！还剩 {n} 对", { n: items.length - matched });
         if (matched === items.length) {
-          stateEl.textContent = "🎉 全部配齐！用了 " + moves + " 步";
-          toast("🎉 记忆翻牌通关！用了 " + moves + " 步");
+          stateEl.textContent = T("🎉 全部配齐！用了 {n} 步", { n: moves });
+          toast(T("🎉 记忆翻牌通关！用了 {n} 步", { n: moves }));
         }
       } else {
         lock = true;
@@ -520,7 +539,7 @@
     for (var i = 0; i < 9; i++) {
       var cell = document.createElement("button");
       cell.type = "button"; cell.className = "whack-cell idle";
-      cell.setAttribute("aria-label", "方块格子");
+      cell.setAttribute("aria-label", T("方块格子"));
       cell.innerHTML = '<span class="whack-target">🟩</span>';
       grid.appendChild(cell); cells.push(cell);
       (function (c) { c.addEventListener("click", function () { hit(c); }); })(cell);
@@ -551,11 +570,11 @@
       if (kind === "creeper") {
         score = Math.max(0, score - 3);
         cell.classList.add("hit-bad");
-        stateEl.textContent = "💥 嘶——点到苦力怕了，-3 分！";
+        stateEl.textContent = T("💥 嘶——点到苦力怕了，-3 分！");
       } else {
         score += kind === "diamond" ? 3 : 1;
         cell.classList.add("hit-good");
-        stateEl.textContent = kind === "diamond" ? "💎 钻石 +3！" : "🟡 金子 +1";
+        stateEl.textContent = T(kind === "diamond" ? "💎 钻石 +3！" : "🟡 金子 +1");
       }
       scoreEl.textContent = score;
       if (!reduced) { scoreEl.classList.remove("bump"); void scoreEl.offsetWidth; scoreEl.classList.add("bump"); }
@@ -570,217 +589,36 @@
       clearTimeout(spawnTimer); clearInterval(tickTimer);
       clearActive();
       startBtn.disabled = false;
-      startBtn.textContent = "再来一局";
-      stateEl.textContent = "⏰ 时间到！最终得分 " + score;
+      startBtn.textContent = T("再来一局");
+      stateEl.textContent = T("⏰ 时间到！最终得分 {n}", { n: score });
       var best = 0;
       try {
         best = parseInt(localStorage.getItem("diamond-mc-whack") || "0", 10) || 0;
         if (score > best) { best = score; localStorage.setItem("diamond-mc-whack", String(best)); }
       } catch (e) {}
-      toast("🏁 得分 " + score + " · 历史最佳 " + best);
+      toast(T("🏁 得分 {n} · 历史最佳 {b}", { n: score, b: best }));
     }
     startBtn.addEventListener("click", function () {
       if (playing) return;
       playing = true; score = 0; timeLeft = 30;
       scoreEl.textContent = "0";
       startBtn.disabled = true;
-      startBtn.textContent = "游戏中…";
-      stateEl.textContent = "⏱️ 剩余 30 秒";
+      startBtn.textContent = T("游戏中…");
+      stateEl.textContent = T("⏱️ 剩余 {n} 秒", { n: 30 });
       spawn();
       tickTimer = setInterval(function () {
         timeLeft--;
         if (timeLeft <= 0) { end(); return; }
-        stateEl.textContent = "⏱️ 剩余 " + timeLeft + " 秒";
+        stateEl.textContent = T("⏱️ 剩余 {n} 秒", { n: timeLeft });
       }, 1000);
     });
   })();
-})();
-
-/* ===== 语言切换（Google Translate 整页翻译 + 自制下拉） ===== */
-(function () {
-  var LANGS = [
-    ["zh-CN", "简体中文"], ["zh-TW", "繁體中文"], ["en", "English"],
-    ["ja", "日本語"], ["ko", "한국어"], ["es", "Español"],
-    ["fr", "Français"], ["de", "Deutsch"], ["ru", "Русский"],
-    ["pt", "Português"], ["it", "Italiano"], ["ar", "العربية"],
-    ["hi", "हिन्दी"], ["th", "ไทย"], ["vi", "Tiếng Việt"],
-    ["id", "Bahasa Indonesia"]
-  ];
-  var btn = document.getElementById("langBtn");
-  var menu = document.getElementById("langMenu");
-  var currentEl = document.getElementById("langCurrent");
-  if (!btn || !menu) return;
-
-  /* IP / 代码 / 品牌不翻译，避免地址被改写 */
-  document.querySelectorAll("code, .ip-addr, .brand").forEach(function (el) {
-    el.classList.add("notranslate"); el.setAttribute("translate", "no");
+  /* 语言切换后重渲染动态内容 */
+  document.addEventListener("diamond-lang-change", function () {
+    buildAllChips();
+    firstRender = true;
+    render();
+    moveIndicator(tabsIndicator, $(".tab.is-active"));
+    moveIndicator(dockIndicator, $(".dock-item.is-active"));
   });
-
-  function savedLangRaw() {
-    try { return localStorage.getItem("diamond-mc-lang"); } catch (e) { return null; }
-  }
-  function savedLang() { return savedLangRaw() || "zh-CN"; }
-  function setCookie(lang) {
-    var v = lang === "zh-CN" ? "" : "/zh-CN/" + lang;
-    var exp = lang === "zh-CN" ? "; expires=Thu, 01 Jan 1970 00:00:00 GMT" : "; max-age=31536000";
-    document.cookie = "googtrans=" + v + exp + "; path=/";
-    var host = location.hostname;
-    if (host.indexOf(".") > -1) {
-      document.cookie = "googtrans=" + v + exp + "; path=/; domain=." + host;
-      var parent = host.split(".").slice(1).join("."); /* 如 github.io 上级域（公共后缀会被浏览器忽略，无害） */
-      if (parent.indexOf(".") > -1) document.cookie = "googtrans=" + v + exp + "; path=/; domain=." + parent;
-    }
-  }
-  function nameOf(code) {
-    for (var i = 0; i < LANGS.length; i++) if (LANGS[i][0] === code) return LANGS[i][1];
-    return code;
-  }
-  function render(code) {
-    if (currentEl) currentEl.textContent = nameOf(code);
-    menu.querySelectorAll(".lang-item").forEach(function (it) {
-      var on = it.dataset.lang === code;
-      it.classList.toggle("is-active", on);
-      it.setAttribute("aria-selected", on ? "true" : "false");
-    });
-  }
-  LANGS.forEach(function (pair) {
-    var item = document.createElement("button");
-    item.type = "button"; item.className = "lang-item"; item.dataset.lang = pair[0];
-    item.setAttribute("role", "option");
-    item.innerHTML = '<span class="lang-name"></span><span class="lang-check" aria-hidden="true">✓</span>';
-    item.querySelector(".lang-name").textContent = pair[1];
-    item.addEventListener("click", function () { applyLang(pair[0]); });
-    menu.appendChild(item);
-  });
-
-  var open = false;
-  function setOpen(v) {
-    open = v;
-    menu.classList.toggle("is-open", v);
-    btn.setAttribute("aria-expanded", v ? "true" : "false");
-    var bar = btn.closest("header");
-    if (bar) bar.classList.toggle("lang-open", v);
-  }
-  btn.addEventListener("click", function (e) { e.stopPropagation(); setOpen(!open); });
-  document.addEventListener("click", function (e) {
-    if (open && !menu.contains(e.target)) setOpen(false);
-  });
-  document.addEventListener("keydown", function (e) { if (e.key === "Escape") setOpen(false); });
-
-  function applyLang(lang) {
-    var prev = savedLang();
-    try { localStorage.setItem("diamond-mc-lang", lang); } catch (e) {}
-    render(lang); setOpen(false);
-    if (!/^https?:$/.test(location.protocol)) return; /* 本地 file:// 只记选择，不报错 */
-    setCookie(lang); /* 写 /zh-CN/<lang> cookie（简体则清除），刷新后 widget 按 cookie 自动整页翻译 */
-    if (lang !== prev) location.reload();
-  }
-
-  var widgetLoaded = false, pendingCb = null;
-  function loadWidget(cb) {
-    if (widgetLoaded) { if (cb) cb(); return; }
-    pendingCb = cb;
-    window.diamondTranslateInit = function () {
-      try {
-        new google.translate.TranslateElement({
-          pageLanguage: "zh-CN",
-          includedLanguages: LANGS.map(function (p) { return p[0]; }).join(","),
-          autoDisplay: false
-        }, "google_translate_element");
-      } catch (e) {}
-      widgetLoaded = true;
-      if (pendingCb) { var f = pendingCb; pendingCb = null; f(); }
-    };
-    var s = document.createElement("script");
-    s.src = "https://translate.google.com/translate_a/element.js?cb=diamondTranslateInit";
-    s.onerror = function () { widgetLoaded = false; };
-    document.head.appendChild(s);
-  }
-
-  /* ===== 首次访问自动识别国家/语言（手动选过后永不覆盖） ===== */
-  var COUNTRY_LANG = {
-    JP: "ja", KR: "ko", TW: "zh-TW", HK: "zh-TW", MO: "zh-TW",
-    CN: "zh-CN", SG: "zh-CN", MY: "zh-CN",
-    US: "en", GB: "en", AU: "en", CA: "en", NZ: "en", IE: "en", PH: "en",
-    ES: "es", MX: "es", AR: "es", CO: "es", CL: "es", PE: "es",
-    FR: "fr", BE: "fr", DE: "de", AT: "de", CH: "de",
-    RU: "ru", BY: "ru", KZ: "ru", BR: "pt", PT: "pt", IT: "it",
-    SA: "ar", AE: "ar", EG: "ar", QA: "ar", KW: "ar",
-    IN: "hi", TH: "th", VN: "vi", ID: "id"
-  };
-  var hintEl = document.createElement("div");
-  hintEl.className = "lang-hint notranslate";
-  hintEl.setAttribute("translate", "no");
-  hintEl.style.display = "none";
-  menu.insertBefore(hintEl, menu.firstChild);
-  function showHint(place) {
-    if (!place) return;
-    hintEl.textContent = "\uD83D\uDCCD 已识别：" + place;
-    hintEl.style.display = "";
-    try { localStorage.setItem("diamond-mc-country", place); } catch (e) {}
-  }
-  try { var savedPlace = localStorage.getItem("diamond-mc-country"); if (savedPlace) showHint(savedPlace); } catch (e) {}
-
-  function matchLangTag(tag) {
-    if (!tag) return null;
-    var t = String(tag).toLowerCase().replace(/_/g, "-");
-    if (/^zh-(tw|hk|mo|hant)/.test(t)) return "zh-TW";
-    if (t.indexOf("zh") === 0) return "zh-CN";
-    var primary = t.split("-")[0];
-    for (var i = 0; i < LANGS.length; i++) if (LANGS[i][0] === primary) return primary;
-    return null;
-  }
-  function regionName(tag) {
-    try {
-      var parts = String(tag).split("-");
-      var region = parts.length > 1 ? parts[parts.length - 1].toUpperCase() : "";
-      if (!/^[A-Z]{2}$/.test(region)) return "";
-      return new Intl.DisplayNames(["zh-CN"], { type: "region" }).of(region) || "";
-    } catch (e) { return ""; }
-  }
-  function detectBrowserLang() {
-    var list = (navigator.languages && navigator.languages.length) ? navigator.languages : [navigator.language];
-    for (var i = 0; i < list.length; i++) {
-      var m = matchLangTag(list[i]);
-      if (m) return { lang: m, place: regionName(list[i]) };
-    }
-    return null;
-  }
-  function autoApply(lang, place) {
-    if (savedLangRaw()) return; /* 用户已手动选过，不覆盖 */
-    if (place) showHint(place);
-    applyLang(lang); /* 存 localStorage，只识别这一次 */
-  }
-  function detectByIP() {
-    if (!/^https?:$/.test(location.protocol) || !window.fetch) { autoApply("zh-CN", ""); return; }
-    var ctrl = window.AbortController ? new AbortController() : null;
-    var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 3500) : null;
-    fetch("https://ipapi.co/json/", ctrl ? { signal: ctrl.signal } : {})
-      .then(function (r) { return r.ok ? r.json() : null; })
-      .then(function (d) {
-        if (timer) clearTimeout(timer);
-        if (!d) { autoApply("zh-CN", ""); return; }
-        var lang = COUNTRY_LANG[String(d.country_code || "").toUpperCase()] || null;
-        if (!lang && d.languages) {
-          var tags = String(d.languages).split(",");
-          for (var i = 0; i < tags.length && !lang; i++) lang = matchLangTag(tags[i].trim());
-        }
-        autoApply(lang || "zh-CN", d.country_name || d.country_code || "");
-      })
-      .catch(function () { if (timer) clearTimeout(timer); autoApply("zh-CN", ""); });
-  }
-
-  var stored = savedLangRaw();
-  if (stored) {
-    render(stored); /* html lang 保持 zh-CN，避免干扰 widget 识别原文语言 */
-    if (stored !== "zh-CN" && /^https?:$/.test(location.protocol)) {
-      setCookie(stored);        /* 先写 cookie，widget 加载时自动整页翻译 */
-      loadWidget(null);
-    }
-  } else {
-    render("zh-CN");
-    var detected = detectBrowserLang();
-    if (detected) autoApply(detected.lang, detected.place);
-    else detectByIP();          /* 浏览器语言匹配不到才查 IP 国家，异步不阻塞 */
-  }
 })();
