@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>DIAMOND MC · 我的世界 Java 资源库</title>
+<meta name="description" content="DIAMOND MC：精选 Minecraft Java 版模组、光影、材质包，按版本整理，官方下载。">
+<meta name="theme-color" content="#eef3ff">
+<script>
+/* 提前应用已保存的主题，避免闪烁 */
+try { var t = localStorage.getItem("diamond-mc-theme"); if (t) document.documentElement.dataset.theme = t; } catch (e) {}
+</script>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='18' fill='%23eef3ff'/%3E%3Crect x='18' y='18' width='64' height='26' fill='%2357c84b'/%3E%3Crect x='18' y='44' width='64' height='38' fill='%238a5a33'/%3E%3Crect x='30' y='54' width='12' height='12' fill='%236e4525'/%3E%3Crect x='58' y='66' width='12' height='12' fill='%236e4525'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="bg" aria-hidden="true">
+  <div class="blob blob-a"></div>
+  <div class="blob blob-b"></div>
+  <div class="blob blob-c"></div>
+  <div class="blob blob-d"></div>
+  <canvas id="pixels"></canvas>
+  <div class="bg-grid"></div>
+</div>
+
+<header class="topbar">
+  <a class="brand" href="#home" data-nav>
+    <span class="brand-block" aria-hidden="true"></span>DIAMOND&nbsp;MC
+  </a>
+  <button class="theme-toggle" id="themeToggle" type="button" aria-label="切换浅色 / 深色主题" title="切换浅色 / 深色">
+    <span class="theme-icon icon-sun" aria-hidden="true">☀️</span>
+    <span class="theme-icon icon-moon" aria-hidden="true">🌙</span>
+    <span class="theme-knob"></span>
+  </button>
+</header>
+
+<main>
+  <!-- ===== Hero ===== -->
+  <section class="hero" id="home">
+    <div class="hero-inner">
+      <div class="cube-wrap reveal" id="cubeWrap" role="button" tabindex="0" aria-label="点一下方块，它会转一圈">
+        <div class="cube" id="cube">
+          <div class="cube-face face-top"></div>
+          <div class="cube-face face-front"></div>
+          <div class="cube-face face-right"></div>
+          <div class="cube-face face-back"></div>
+          <div class="cube-face face-left"></div>
+          <div class="cube-face face-bottom"></div>
+        </div>
+        <div class="cube-shadow"></div>
+      </div>
+
+      <p class="hero-kicker reveal">MINECRAFT JAVA 资源库</p>
+      <h1 class="hero-title reveal"><span class="title-line">DIAMOND</span><span class="title-line title-accent">MC</span></h1>
+      <p class="hero-tagline reveal">精选模组 · 光影 · 材质包<br>按游戏版本整理好，点开就能去官方下载。</p>
+
+      <div class="hero-actions reveal">
+        <a class="btn btn-primary" href="#resources" data-nav>▶ 浏览资源</a>
+        <a class="btn btn-ghost" href="#install" data-nav>安装教程</a>
+      </div>
+
+      <div class="hero-stats reveal">
+        <div class="hstat"><strong data-count="31">0</strong><span>精选资源</span></div>
+        <div class="hstat"><strong data-count="18">0</strong><span>模组</span></div>
+        <div class="hstat"><strong data-count="6">0</strong><span>光影</span></div>
+        <div class="hstat"><strong data-count="7">0</strong><span>材质包</span></div>
+      </div>
+    </div>
+    <a class="scroll-hint" href="#resources" data-nav aria-label="向下滚动到资源">
+      <span class="scroll-hint-dot"></span>
+    </a>
+  </section>
+
+  <!-- ===== 资源 ===== -->
+  <section class="section" id="resources">
+    <div class="section-head reveal">
+      <p class="section-kicker">RESOURCES</p>
+      <h2>资源库</h2>
+      <p class="section-sub">点一张卡片，它会丝滑地展开；下载按钮直达官方页面。</p>
+    </div>
+
+    <div class="toolbar reveal">
+      <div class="tabs" id="tabs" role="tablist" aria-label="资源分类">
+        <span class="tabs-indicator" id="tabsIndicator" aria-hidden="true"></span>
+        <button class="tab is-active" type="button" role="tab" data-cat="all">全部</button>
+        <button class="tab" type="button" role="tab" data-cat="mods">🧩 模组</button>
+        <button class="tab" type="button" role="tab" data-cat="shaders">✨ 光影</button>
+        <button class="tab" type="button" role="tab" data-cat="packs">🎨 材质包</button>
+      </div>
+
+      <label class="search">
+        <span class="search-icon" aria-hidden="true">🔍</span>
+        <input id="searchInput" type="search" placeholder="搜索资源，比如：光影 / 地图 / sodium" autocomplete="off">
+        <button class="search-clear" id="searchClear" type="button" aria-label="清空搜索" hidden>✕</button>
+      </label>
+
+      <div class="filter-row" aria-label="游戏版本筛选">
+        <span class="filter-label">版本</span>
+        <div class="chips" id="versionChips"></div>
+      </div>
+      <div class="filter-row" aria-label="加载器筛选">
+        <span class="filter-label">加载器</span>
+        <div class="chips" id="loaderChips"></div>
+      </div>
+    </div>
+
+    <p class="result-count" id="resultCount" aria-live="polite"></p>
+    <div class="cards" id="cards"></div>
+    <div class="empty" id="empty" hidden>
+      <div class="empty-cube" aria-hidden="true">🧊</div>
+      <p>没有找到符合条件的资源，换个筛选试试。</p>
+      <button class="btn btn-ghost" id="resetFilters" type="button">重置筛选</button>
+    </div>
+  </section>
+
+  <!-- ===== 小游戏 ===== -->
+  <section class="section" id="games">
+    <div class="section-head reveal">
+      <p class="section-kicker">MINI GAMES</p>
+      <h2>小游戏</h2>
+      <p class="section-sub">等下载的时候先玩两把，分数会存在你的浏览器里。</p>
+    </div>
+
+    <div class="games-grid">
+      <!-- 挖矿点击 -->
+      <article class="game-card reveal">
+        <div class="game-head">
+          <h3>⛏️ 挖矿点击</h3>
+          <span class="game-score">矿石 <strong id="mineScore">0</strong></span>
+        </div>
+        <p class="game-desc">狂点矿石块挖矿，连点有连击加成！</p>
+        <div class="mine-stage" id="mineStage">
+          <button class="ore-block" id="oreBlock" type="button" aria-label="点我挖矿">
+            <span class="ore-face" id="oreFace">💎</span>
+          </button>
+          <div class="mine-combo" id="mineCombo" aria-live="polite"></div>
+        </div>
+        <div class="game-foot">
+          <span id="mineLevel">镐子：木镐</span>
+          <button class="mini-btn" id="mineReset" type="button">重置</button>
+        </div>
+      </article>
+
+      <!-- 记忆翻牌 -->
+      <article class="game-card reveal">
+        <div class="game-head">
+          <h3>🃏 合成记忆翻牌</h3>
+          <span class="game-score">步数 <strong id="memoryMoves">0</strong></span>
+        </div>
+        <p class="game-desc">翻出相同的物品配对，全部配齐就赢啦。</p>
+        <div class="memory-grid" id="memoryGrid" aria-label="记忆翻牌游戏区"></div>
+        <div class="game-foot">
+          <span id="memoryState">点一张牌开始</span>
+          <button class="mini-btn" id="memoryRestart" type="button">重新洗牌</button>
+        </div>
+      </article>
+
+      <!-- 打方块躲苦力怕 -->
+      <article class="game-card reveal">
+        <div class="game-head">
+          <h3>💥 打方块 · 躲苦力怕</h3>
+          <span class="game-score">得分 <strong id="whackScore">0</strong></span>
+        </div>
+        <p class="game-desc">30 秒内点钻石和金子得分，千万别点苦力怕！</p>
+        <div class="whack-grid" id="whackGrid" aria-label="打方块游戏区"></div>
+        <div class="game-foot">
+          <span id="whackState">准备好了吗？</span>
+          <button class="mini-btn mini-btn-primary" id="whackStart" type="button">开始游戏</button>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <!-- ===== 安装教程 ===== -->
+  <section class="section" id="install">
+    <div class="section-head reveal">
+      <p class="section-kicker">HOW TO INSTALL</p>
+      <h2>怎么安装</h2>
+      <p class="section-sub">三类资源放的位置不一样，别放错啦。</p>
+    </div>
+    <div class="steps-grid">
+      <article class="step-card reveal">
+        <div class="step-emoji" aria-hidden="true">🧩</div>
+        <h3>模组 Mods</h3>
+        <ol>
+          <li>先装对应版本的 Fabric / Forge / NeoForge 加载器</li>
+          <li>把下载的 .jar 文件放进游戏目录的 <code>mods</code> 文件夹</li>
+          <li>用带加载器的版本启动游戏</li>
+        </ol>
+        <p class="step-note">注意：模组版本、加载器、游戏版本三者要对上。</p>
+      </article>
+      <article class="step-card reveal">
+        <div class="step-emoji" aria-hidden="true">✨</div>
+        <h3>光影 Shaders</h3>
+        <ol>
+          <li>先装 Iris（配合 Sodium）或 OptiFine</li>
+          <li>把光影 .zip 放进 <code>shaderpacks</code> 文件夹，不要解压</li>
+          <li>游戏里：选项 → 视频设置 → 光影包，选中启用</li>
+        </ol>
+        <p class="step-note">配置不高就选 MakeUp、Sildur's 低档位。</p>
+      </article>
+      <article class="step-card reveal">
+        <div class="step-emoji" aria-hidden="true">🎨</div>
+        <h3>材质包 Resource Packs</h3>
+        <ol>
+          <li>把材质包 .zip 放进 <code>resourcepacks</code> 文件夹</li>
+          <li>游戏里：选项 → 资源包，把它移到右侧启用</li>
+          <li>多个材质包可以叠加，排在上面的优先</li>
+        </ol>
+        <p class="step-note">Fresh Animations 建议再装实体模型类模组。</p>
+      </article>
+    </div>
+  </section>
+
+  <!-- ===== FAQ ===== -->
+  <section class="section" id="faq">
+    <div class="section-head reveal">
+      <p class="section-kicker">FAQ</p>
+      <h2>常见问题</h2>
+    </div>
+    <div class="faq-list">
+      <div class="faq-item reveal">
+        <button class="faq-q" type="button" aria-expanded="false">下载按钮为什么跳到 Modrinth？<span class="faq-icon">+</span></button>
+        <div class="faq-a"><div class="faq-a-inner"><p>本站只做整理和推荐，不重新分发作者的文件。点下载会去作者在 Modrinth 的官方页面，在那里选你的游戏版本和加载器下载，又安全又能拿到最新版。</p></div></div>
+      </div>
+      <div class="faq-item reveal">
+        <button class="faq-q" type="button" aria-expanded="false">Fabric、Forge、NeoForge 选哪个？<span class="faq-icon">+</span></button>
+        <div class="faq-a"><div class="faq-a-inner"><p>优化和轻量模组多在 Fabric；大型科技、魔法模组多在 Forge / NeoForge。先决定想玩的模组，再装对应加载器，卡片上都标了支持的加载器。</p></div></div>
+      </div>
+      <div class="faq-item reveal">
+        <button class="faq-q" type="button" aria-expanded="false">装了模组游戏打不开怎么办？<span class="faq-icon">+</span></button>
+        <div class="faq-a"><div class="faq-a-inner"><p>先检查三件事：游戏版本对不对、加载器对不对、前置模组装没装（比如 Fabric API）。还不行就把 mods 文件夹里的模组逐个移出来排查。</p></div></div>
+      </div>
+      <div class="faq-item reveal">
+        <button class="faq-q" type="button" aria-expanded="false">手机版（基岩版）能用这些吗？<span class="faq-icon">+</span></button>
+        <div class="faq-a"><div class="faq-a-inner"><p>不能哦，这里全是 Java 版资源。基岩版要用它自己的附加包和市场内容，两边不通用。</p></div></div>
+      </div>
+    </div>
+  </section>
+
+  <footer class="footer">
+    <p>© 2026 diamond_timell · DIAMOND MC</p>
+    <p class="footer-sub">资源数据来自 Modrinth 官方 API · 下载均跳转作者官方页面 · 本站非 Minecraft / Mojang 官方网站</p>
+    <p class="footer-sub"><a href="https://www.instagram.com/diamond.timell" target="_blank" rel="noopener">Instagram @diamond.timell</a> · <a href="mailto:diamond.timell@outlook.com">diamond.timell@outlook.com</a></p>
+  </footer>
+</main>
+
+<nav class="dock" aria-label="页面导航">
+  <span class="dock-indicator" id="dockIndicator" aria-hidden="true"></span>
+  <a class="dock-item is-active" href="#home" data-nav data-section="home">主页</a>
+  <a class="dock-item" href="#resources" data-nav data-section="resources">资源</a>
+  <a class="dock-item" href="#games" data-nav data-section="games">游戏</a>
+  <a class="dock-item" href="#install" data-nav data-section="install">教程</a>
+  <a class="dock-item" href="#faq" data-nav data-section="faq">问答</a>
+</nav>
+
+<div class="overlay" id="overlay" hidden>
+  <div class="overlay-backdrop" id="overlayBackdrop"></div>
+  <div class="overlay-panel" id="overlayPanel" role="dialog" aria-modal="true" aria-labelledby="overlayTitle">
+    <button class="overlay-close" id="overlayClose" type="button" aria-label="关闭">✕</button>
+    <div class="overlay-body" id="overlayBody"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="data.js"></script>
+<script src="script.js"></script>
+</body>
+</html>
