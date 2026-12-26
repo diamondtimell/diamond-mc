@@ -595,3 +595,122 @@
     });
   })();
 })();
+
+/* ===== 语言切换（Google Translate 整页翻译 + 自制下拉） ===== */
+(function () {
+  var LANGS = [
+    ["zh-CN", "简体中文"], ["zh-TW", "繁體中文"], ["en", "English"],
+    ["ja", "日本語"], ["ko", "한국어"], ["es", "Español"],
+    ["fr", "Français"], ["de", "Deutsch"], ["ru", "Русский"],
+    ["pt", "Português"], ["it", "Italiano"], ["ar", "العربية"],
+    ["hi", "हिन्दी"], ["th", "ไทย"], ["vi", "Tiếng Việt"],
+    ["id", "Bahasa Indonesia"]
+  ];
+  var btn = document.getElementById("langBtn");
+  var menu = document.getElementById("langMenu");
+  var currentEl = document.getElementById("langCurrent");
+  if (!btn || !menu) return;
+
+  /* IP / 代码 / 品牌不翻译，避免地址被改写 */
+  document.querySelectorAll("code, .ip-addr, .brand").forEach(function (el) {
+    el.classList.add("notranslate"); el.setAttribute("translate", "no");
+  });
+
+  function savedLang() {
+    try { return localStorage.getItem("diamond-mc-lang") || "zh-CN"; } catch (e) { return "zh-CN"; }
+  }
+  function setCookie(lang) {
+    var v = lang === "zh-CN" ? "" : "/zh-CN/" + lang;
+    var exp = lang === "zh-CN" ? "; expires=Thu, 01 Jan 1970 00:00:00 GMT" : "; max-age=31536000";
+    document.cookie = "googtrans=" + v + exp + "; path=/";
+    if (location.hostname.indexOf(".") > -1) {
+      document.cookie = "googtrans=" + v + exp + "; path=/; domain=." + location.hostname;
+    }
+  }
+  function nameOf(code) {
+    for (var i = 0; i < LANGS.length; i++) if (LANGS[i][0] === code) return LANGS[i][1];
+    return code;
+  }
+  function render(code) {
+    if (currentEl) currentEl.textContent = nameOf(code);
+    menu.querySelectorAll(".lang-item").forEach(function (it) {
+      var on = it.dataset.lang === code;
+      it.classList.toggle("is-active", on);
+      it.setAttribute("aria-selected", on ? "true" : "false");
+    });
+  }
+  LANGS.forEach(function (pair) {
+    var item = document.createElement("button");
+    item.type = "button"; item.className = "lang-item"; item.dataset.lang = pair[0];
+    item.setAttribute("role", "option");
+    item.innerHTML = '<span class="lang-name"></span><span class="lang-check" aria-hidden="true">✓</span>';
+    item.querySelector(".lang-name").textContent = pair[1];
+    item.addEventListener("click", function () { applyLang(pair[0]); });
+    menu.appendChild(item);
+  });
+
+  var open = false;
+  function setOpen(v) {
+    open = v;
+    menu.classList.toggle("is-open", v);
+    btn.setAttribute("aria-expanded", v ? "true" : "false");
+    var bar = btn.closest("header");
+    if (bar) bar.classList.toggle("lang-open", v);
+  }
+  btn.addEventListener("click", function (e) { e.stopPropagation(); setOpen(!open); });
+  document.addEventListener("click", function (e) {
+    if (open && !menu.contains(e.target)) setOpen(false);
+  });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") setOpen(false); });
+
+  function combo() { return document.querySelector("select.goog-te-combo"); }
+  function driveCombo(lang, tries) {
+    var c = combo();
+    if (c) {
+      c.value = lang === "zh-CN" ? "" : lang;
+      c.dispatchEvent(new Event("change", { bubbles: true }));
+      return;
+    }
+    if (tries > 0) setTimeout(function () { driveCombo(lang, tries - 1); }, 300);
+  }
+  function applyLang(lang) {
+    var prev = savedLang();
+    try { localStorage.setItem("diamond-mc-lang", lang); } catch (e) {}
+    render(lang); setOpen(false);
+    document.documentElement.lang = lang;
+    if (!/^https?:$/.test(location.protocol)) return; /* 本地 file:// 只记选择，不报错 */
+    setCookie(lang);
+    if (combo()) { driveCombo(lang, 0); return; }
+    if (lang === "zh-CN" && prev !== "zh-CN") { location.reload(); return; }
+    loadWidget(function () { driveCombo(lang, 20); });
+  }
+
+  var widgetLoaded = false, pendingCb = null;
+  function loadWidget(cb) {
+    if (widgetLoaded) { if (cb) cb(); return; }
+    pendingCb = cb;
+    window.diamondTranslateInit = function () {
+      try {
+        new google.translate.TranslateElement({
+          pageLanguage: "zh-CN",
+          includedLanguages: LANGS.map(function (p) { return p[0]; }).join(","),
+          autoDisplay: false
+        }, "google_translate_element");
+      } catch (e) {}
+      widgetLoaded = true;
+      if (pendingCb) { var f = pendingCb; pendingCb = null; f(); }
+    };
+    var s = document.createElement("script");
+    s.src = "https://translate.google.com/translate_a/element.js?cb=diamondTranslateInit";
+    s.onerror = function () { widgetLoaded = false; };
+    document.head.appendChild(s);
+  }
+
+  var init = savedLang();
+  render(init);
+  document.documentElement.lang = init;
+  if (init !== "zh-CN" && /^https?:$/.test(location.protocol)) {
+    setCookie(init);            /* 先写 cookie，widget 加载时自动整页翻译 */
+    loadWidget(null);
+  }
+})();
