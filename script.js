@@ -616,9 +616,10 @@
     el.classList.add("notranslate"); el.setAttribute("translate", "no");
   });
 
-  function savedLang() {
-    try { return localStorage.getItem("diamond-mc-lang") || "zh-CN"; } catch (e) { return "zh-CN"; }
+  function savedLangRaw() {
+    try { return localStorage.getItem("diamond-mc-lang"); } catch (e) { return null; }
   }
+  function savedLang() { return savedLangRaw() || "zh-CN"; }
   function setCookie(lang) {
     var v = lang === "zh-CN" ? "" : "/zh-CN/" + lang;
     var exp = lang === "zh-CN" ? "; expires=Thu, 01 Jan 1970 00:00:00 GMT" : "; max-age=31536000";
@@ -681,7 +682,7 @@
     if (!/^https?:$/.test(location.protocol)) return; /* 本地 file:// 只记选择，不报错 */
     setCookie(lang);
     if (combo()) { driveCombo(lang, 0); return; }
-    if (lang === "zh-CN" && prev !== "zh-CN") { location.reload(); return; }
+    if (lang === "zh-CN") { if (prev !== "zh-CN") location.reload(); return; }
     loadWidget(function () { driveCombo(lang, 20); });
   }
 
@@ -706,11 +707,91 @@
     document.head.appendChild(s);
   }
 
-  var init = savedLang();
-  render(init);
-  document.documentElement.lang = init;
-  if (init !== "zh-CN" && /^https?:$/.test(location.protocol)) {
-    setCookie(init);            /* 先写 cookie，widget 加载时自动整页翻译 */
-    loadWidget(null);
+  /* ===== 首次访问自动识别国家/语言（手动选过后永不覆盖） ===== */
+  var COUNTRY_LANG = {
+    JP: "ja", KR: "ko", TW: "zh-TW", HK: "zh-TW", MO: "zh-TW",
+    CN: "zh-CN", SG: "zh-CN", MY: "zh-CN",
+    US: "en", GB: "en", AU: "en", CA: "en", NZ: "en", IE: "en", PH: "en",
+    ES: "es", MX: "es", AR: "es", CO: "es", CL: "es", PE: "es",
+    FR: "fr", BE: "fr", DE: "de", AT: "de", CH: "de",
+    RU: "ru", BY: "ru", KZ: "ru", BR: "pt", PT: "pt", IT: "it",
+    SA: "ar", AE: "ar", EG: "ar", QA: "ar", KW: "ar",
+    IN: "hi", TH: "th", VN: "vi", ID: "id"
+  };
+  var hintEl = document.createElement("div");
+  hintEl.className = "lang-hint notranslate";
+  hintEl.setAttribute("translate", "no");
+  hintEl.style.display = "none";
+  menu.insertBefore(hintEl, menu.firstChild);
+  function showHint(place) {
+    if (!place) return;
+    hintEl.textContent = "\uD83D\uDCCD 已识别：" + place;
+    hintEl.style.display = "";
+    try { localStorage.setItem("diamond-mc-country", place); } catch (e) {}
+  }
+  try { var savedPlace = localStorage.getItem("diamond-mc-country"); if (savedPlace) showHint(savedPlace); } catch (e) {}
+
+  function matchLangTag(tag) {
+    if (!tag) return null;
+    var t = String(tag).toLowerCase().replace(/_/g, "-");
+    if (/^zh-(tw|hk|mo|hant)/.test(t)) return "zh-TW";
+    if (t.indexOf("zh") === 0) return "zh-CN";
+    var primary = t.split("-")[0];
+    for (var i = 0; i < LANGS.length; i++) if (LANGS[i][0] === primary) return primary;
+    return null;
+  }
+  function regionName(tag) {
+    try {
+      var parts = String(tag).split("-");
+      var region = parts.length > 1 ? parts[parts.length - 1].toUpperCase() : "";
+      if (!/^[A-Z]{2}$/.test(region)) return "";
+      return new Intl.DisplayNames(["zh-CN"], { type: "region" }).of(region) || "";
+    } catch (e) { return ""; }
+  }
+  function detectBrowserLang() {
+    var list = (navigator.languages && navigator.languages.length) ? navigator.languages : [navigator.language];
+    for (var i = 0; i < list.length; i++) {
+      var m = matchLangTag(list[i]);
+      if (m) return { lang: m, place: regionName(list[i]) };
+    }
+    return null;
+  }
+  function autoApply(lang, place) {
+    if (savedLangRaw()) return; /* 用户已手动选过，不覆盖 */
+    if (place) showHint(place);
+    applyLang(lang); /* 存 localStorage，只识别这一次 */
+  }
+  function detectByIP() {
+    if (!/^https?:$/.test(location.protocol) || !window.fetch) { autoApply("zh-CN", ""); return; }
+    var ctrl = window.AbortController ? new AbortController() : null;
+    var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 3500) : null;
+    fetch("https://ipapi.co/json/", ctrl ? { signal: ctrl.signal } : {})
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) {
+        if (timer) clearTimeout(timer);
+        if (!d) { autoApply("zh-CN", ""); return; }
+        var lang = COUNTRY_LANG[String(d.country_code || "").toUpperCase()] || null;
+        if (!lang && d.languages) {
+          var tags = String(d.languages).split(",");
+          for (var i = 0; i < tags.length && !lang; i++) lang = matchLangTag(tags[i].trim());
+        }
+        autoApply(lang || "zh-CN", d.country_name || d.country_code || "");
+      })
+      .catch(function () { if (timer) clearTimeout(timer); autoApply("zh-CN", ""); });
+  }
+
+  var stored = savedLangRaw();
+  if (stored) {
+    render(stored);
+    document.documentElement.lang = stored;
+    if (stored !== "zh-CN" && /^https?:$/.test(location.protocol)) {
+      setCookie(stored);        /* 先写 cookie，widget 加载时自动整页翻译 */
+      loadWidget(null);
+    }
+  } else {
+    render("zh-CN");
+    var detected = detectBrowserLang();
+    if (detected) autoApply(detected.lang, detected.place);
+    else detectByIP();          /* 浏览器语言匹配不到才查 IP 国家，异步不阻塞 */
   }
 })();
