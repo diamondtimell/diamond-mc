@@ -11,7 +11,7 @@
 try { var t = localStorage.getItem("diamond-mc-theme"); if (t) document.documentElement.dataset.theme = t; } catch (e) {}
 </script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='18' fill='%23eef3ff'/%3E%3Crect x='18' y='18' width='64' height='26' fill='%2357c84b'/%3E%3Crect x='18' y='44' width='64' height='38' fill='%238a5a33'/%3E%3Crect x='30' y='54' width='12' height='12' fill='%236e4525'/%3E%3Crect x='58' y='66' width='12' height='12' fill='%236e4525'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=20261226c">
+<link rel="stylesheet" href="style.css?v=20261227b">
 </head>
 <body>
 
@@ -65,6 +65,7 @@ try { var t = localStorage.getItem("diamond-mc-theme"); if (t) document.document
 
       <div class="hero-actions reveal">
         <a class="btn btn-primary" href="#resources" data-nav>▶ 浏览资源</a>
+        <a class="btn btn-ghost" href="#allResources" data-nav>🌐 全网资源</a>
         <a class="btn btn-ghost" href="#install" data-nav>安装教程</a>
       </div>
 
@@ -120,6 +121,68 @@ try { var t = localStorage.getItem("diamond-mc-theme"); if (t) document.document
       <p>没有找到符合条件的资源，换个筛选试试。</p>
       <button class="btn btn-ghost" id="resetFilters" type="button">重置筛选</button>
     </div>
+  </section>
+
+
+  <!-- ===== 全网资源（Modrinth 官方 API） ===== -->
+  <section class="section" id="allResources">
+    <div class="section-head reveal">
+      <p class="section-kicker">ALL RESOURCES</p>
+      <h2>全网资源</h2>
+      <p class="section-sub">官方上架的全部模组、光影、材质包都在这里，实时更新。点「下载」直接下官方文件，点「去官网」去作者官方页面。</p>
+    </div>
+    <div class="toolbar reveal">
+      <div class="chips mr-types" role="tablist" aria-label="全网资源分类">
+        <button type="button" class="chip mr-type is-active" data-type="all">全部</button>
+        <button type="button" class="chip mr-type" data-type="mod">🧩 模组</button>
+        <button type="button" class="chip mr-type" data-type="shader">✨ 光影</button>
+        <button type="button" class="chip mr-type" data-type="resourcepack">🎨 材质包</button>
+      </div>
+      <label class="search">
+        <span class="search-icon" aria-hidden="true">🔍</span>
+        <input id="mrSearch" type="search" placeholder="搜索全网资源，比如：sodium / 光影 / 动画" autocomplete="off">
+        <button class="search-clear" id="mrClear" type="button" aria-label="清空搜索" hidden>✕</button>
+      </label>
+      <div class="mr-filters">
+        <label class="mr-select"><span>版本</span>
+          <select id="mrVersion">
+            <option value="all">全部版本</option>
+            <option value="1.21.11">1.21.11</option>
+            <option value="1.21.4">1.21.4</option>
+            <option value="1.21.1">1.21.1</option>
+            <option value="1.20.1">1.20.1</option>
+            <option value="1.19.2">1.19.2</option>
+            <option value="1.18.2">1.18.2</option>
+            <option value="1.16.5">1.16.5</option>
+          </select>
+        </label>
+        <label class="mr-select"><span>加载器</span>
+          <select id="mrLoader">
+            <option value="all">全部加载器</option>
+            <option value="fabric">Fabric</option>
+            <option value="forge">Forge</option>
+            <option value="neoforge">NeoForge</option>
+            <option value="quilt">Quilt</option>
+            <option value="iris">Iris</option>
+            <option value="optifine">OptiFine</option>
+            <option value="vanilla">Vanilla</option>
+          </select>
+        </label>
+        <label class="mr-select"><span>排序</span>
+          <select id="mrSort">
+            <option value="downloads">下载最多</option>
+            <option value="relevance">最相关</option>
+            <option value="follows">关注最多</option>
+            <option value="newest">最新发布</option>
+            <option value="updated">最近更新</option>
+          </select>
+        </label>
+      </div>
+    </div>
+    <p class="result-count" id="mrCount" aria-live="polite"></p>
+    <div class="cards" id="mrCards"></div>
+    <p class="mr-status" id="mrStatus" aria-live="polite">正在从 Modrinth 官方加载…</p>
+    <div class="mr-more-wrap"><button class="btn btn-ghost" id="mrMore" type="button" hidden>加载更多</button></div>
   </section>
 
   <!-- ===== 小游戏 ===== -->
@@ -230,7 +293,7 @@ try { var t = localStorage.getItem("diamond-mc-theme"); if (t) document.document
     <div class="faq-list">
       <div class="faq-item reveal">
         <button class="faq-q" type="button" aria-expanded="false">下载按钮为什么跳到 Modrinth？<span class="faq-icon">+</span></button>
-        <div class="faq-a"><div class="faq-a-inner"><p>本站只做整理和推荐，不重新分发作者的文件。点下载会去作者在 Modrinth 的官方页面，在那里选你的游戏版本和加载器下载，又安全又能拿到最新版。</p></div></div>
+        <div class="faq-a"><div class="faq-a-inner"><p>本站只做整理和推荐，不重新分发作者的文件。全网资源区点「下载」会直接下 Modrinth 官方文件，点「去官网」去作者官方页面选版本，又安全又能拿到最新版。</p></div></div>
       </div>
       <div class="faq-item reveal">
         <button class="faq-q" type="button" aria-expanded="false">Fabric、Forge、NeoForge 选哪个？<span class="faq-icon">+</span></button>
@@ -249,7 +312,7 @@ try { var t = localStorage.getItem("diamond-mc-theme"); if (t) document.document
 
   <footer class="footer">
     <p>© 2026 diamond_timell · DIAMOND MC</p>
-    <p class="footer-sub">资源数据来自 Modrinth 官方 API · 下载均跳转作者官方页面 · 本站非 Minecraft / Mojang 官方网站</p>
+    <p class="footer-sub">资源数据来自 Modrinth 官方 API · 下载为官方文件链接 · 本站非 Minecraft / Mojang 官方网站</p>
     <p class="footer-sub"><a href="https://www.instagram.com/diamond.timell" target="_blank" rel="noopener">Instagram @diamond.timell</a> · <a href="mailto:diamond.timell@outlook.com">diamond.timell@outlook.com</a></p>
   </footer>
 </main>
@@ -258,6 +321,7 @@ try { var t = localStorage.getItem("diamond-mc-theme"); if (t) document.document
   <span class="dock-indicator" id="dockIndicator" aria-hidden="true"></span>
   <a class="dock-item is-active" href="#home" data-nav data-section="home">主页</a>
   <a class="dock-item" href="#resources" data-nav data-section="resources">资源</a>
+  <a class="dock-item" href="#allResources" data-nav data-section="allResources">全网</a>
   <a class="dock-item" href="#games" data-nav data-section="games">游戏</a>
   <a class="dock-item" href="#install" data-nav data-section="install">教程</a>
   <a class="dock-item" href="#faq" data-nav data-section="faq">问答</a>
@@ -274,7 +338,8 @@ try { var t = localStorage.getItem("diamond-mc-theme"); if (t) document.document
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script src="data.js"></script>
-<script src="i18n.js?v=20261226c"></script>
-<script src="script.js?v=20261226c"></script>
+<script src="i18n.js?v=20261227a"></script>
+<script src="script.js?v=20261227a"></script>
+<script src="modrinth.js?v=20261227a"></script>
 </body>
 </html>

@@ -545,3 +545,92 @@ html[dir="rtl"] body { direction: rtl; }
 html[dir="rtl"] .lang-menu { right: auto; left: 0; }
 html[dir="rtl"] code, html[dir="rtl"] .ip-addr { direction: ltr; unicode-bidi: embed; }
 html[dir="rtl"] .dock, html[dir="rtl"] .tabs { direction: rtl; }
+
+/* ---------- 全网资源（Modrinth） ---------- */
+.mr-types { flex-wrap: wrap; }
+.mr-filters { display: flex; flex-wrap: wrap; gap: 10px; }
+.mr-select { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--muted); }
+.mr-select select { font: inherit; font-size: 14px; color: var(--text); background: var(--input-bg);
+  border: 1px solid var(--stroke); border-radius: 999px; padding: 8px 12px; cursor: pointer;
+  transition: transform .3s var(--spring), border-color .3s; }
+.mr-select select:hover { transform: translateY(-1px); }
+.mr-card { cursor: default; }
+.mr-card p { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.mr-actions { display: flex; gap: 10px; margin-top: 14px; }
+.mr-actions .btn { flex: 1; justify-content: center; padding: 10px 12px; font-size: 15px; }
+.mr-actions .btn:disabled { opacity: .6; pointer-events: none; }
+.mr-status { text-align: center; color: var(--muted); padding: 28px 12px; }
+.mr-more-wrap { display: flex; justify-content: center; margin-top: 22px; }
+
+/* ===== 柔光玻璃增强层（LabyMod 风，但更克制）=====
+   性能原则：模糊只给顶栏/Dock/工具栏等少数固定层；
+   卡片用低模糊 + 高光描边 + 柔光阴影假装玻璃，避免几十张卡同时 backdrop-blur 拖卡手机。 */
+:root{
+  --glass-edge: rgba(255,255,255,.75);
+  --glass-glow: 0 18px 44px -18px rgba(56,150,248,.38), 0 4px 18px -8px rgba(168,85,247,.28);
+  --blur-strong: blur(16px) saturate(1.55);
+  --blur-soft: blur(9px) saturate(1.35);
+}
+html[data-theme="dark"]{
+  --glass-edge: rgba(190,220,255,.28);
+  --glass-glow: 0 20px 48px -18px rgba(34,211,238,.30), 0 6px 22px -10px rgba(192,132,252,.35);
+}
+/* 背景光晕：径向渐变本身已柔和，降低 filter 模糊半径省 GPU */
+.blob{filter:blur(42px)}
+/* 固定层：真玻璃 */
+.topbar,.dock,.toolbar,.lang-menu,.overlay-panel{
+  backdrop-filter:var(--blur-strong);-webkit-backdrop-filter:var(--blur-strong);
+}
+.dock,.toolbar,.lang-menu{
+  box-shadow:var(--glass-glow), inset 0 1px 0 var(--glass-edge), inset 0 -1px 0 rgba(120,150,220,.12);
+}
+.topbar{box-shadow:inset 0 -1px 0 rgba(160,190,255,.14)}
+/* 卡片层：轻玻璃 + 顶部高光 + 柔光 */
+.card,.game-card,.step-card,.faq-item,.hstat{
+  backdrop-filter:var(--blur-soft);-webkit-backdrop-filter:var(--blur-soft);
+  box-shadow:var(--card-shadow), inset 0 1px 0 var(--glass-edge);
+}
+.card,.game-card,.step-card{position:relative}
+.card::after,.game-card::after,.step-card::after{
+  content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  background:linear-gradient(115deg,transparent 30%,rgba(255,255,255,.22) 48%,transparent 62%);
+  transform:translateX(-120%);transition:transform .9s var(--ease-apple);opacity:.0;
+}
+html[data-theme="dark"] .card::after,html[data-theme="dark"] .game-card::after,html[data-theme="dark"] .step-card::after{
+  background:linear-gradient(115deg,transparent 30%,rgba(190,225,255,.14) 48%,transparent 62%);
+}
+@media (hover:hover){
+  .card:hover::after,.game-card:hover::after,.step-card:hover::after{transform:translateX(120%);opacity:1}
+  .card:hover,.game-card:hover,.step-card:hover{box-shadow:var(--glass-glow), inset 0 1px 0 var(--glass-edge)}
+}
+/* 按钮柔光 */
+.btn-primary,.chip.is-active,.tabs-indicator,.dock-indicator{
+  box-shadow:0 12px 30px -10px var(--accent),0 4px 16px -6px var(--accent-2),inset 0 1px 0 rgba(255,255,255,.45);
+}
+.btn-ghost,.lang-btn,.theme-toggle,.mini-btn{
+  backdrop-filter:var(--blur-soft);-webkit-backdrop-filter:var(--blur-soft);
+  box-shadow:inset 0 1px 0 var(--glass-edge);
+}
+/* 入场更高级：轻微模糊到清晰（只动 opacity/transform/filter，时长短） */
+.reveal{filter:blur(6px);transition:opacity .9s var(--ease-out),transform .9s var(--ease-out),filter .9s var(--ease-out)}
+.reveal.in{filter:blur(0)}
+/* 触屏/弱设备：再降模糊 */
+@media (pointer:coarse){
+  :root{--blur-strong:blur(12px) saturate(1.4);--blur-soft:blur(6px) saturate(1.25)}
+  .blob{filter:blur(30px)}
+}
+/* 不支持 backdrop-filter 时退回不透明，保证可读 */
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+  .card,.game-card,.step-card,.faq-item,.toolbar,.dock,.hstat{background:var(--glass-strong)}
+}
+/* 减少透明度偏好 */
+@media (prefers-reduced-transparency:reduce){
+  .card,.game-card,.step-card,.faq-item,.toolbar,.dock,.topbar,.hstat{
+    backdrop-filter:none;-webkit-backdrop-filter:none;background:var(--glass-strong)}
+  .blob{opacity:.25}
+}
+@media (prefers-reduced-motion:reduce){
+  .reveal{filter:none}
+  .card::after,.game-card::after,.step-card::after{display:none}
+  .blob{animation:none}
+}

@@ -135,7 +135,7 @@
   var sectionIO = new IntersectionObserver(function (entries) {
     entries.forEach(function (en) { if (en.isIntersecting) setDock(en.target.id); });
   }, { rootMargin: "-38% 0px -52% 0px" });
-  ["home", "resources", "games", "install", "faq"].forEach(function (id) {
+  ["home", "resources", "allResources", "games", "install", "faq"].forEach(function (id) {
     var s = document.getElementById(id);
     if (s) sectionIO.observe(s);
   });
